@@ -6,6 +6,8 @@ import 'package:tronclass/auth/auth_controller.dart';
 import 'package:tronclass/data/changke_client.dart';
 import 'package:tronclass/data/org_store.dart';
 import 'package:tronclass/routes.dart';
+import 'package:tronclass/tronclass/location/home_location_card.dart';
+import 'package:tronclass/tronclass/location/location_manager_controller.dart';
 import 'package:tronclass/webview/webview.dart';
 
 import 'tronclass_controller.dart';
@@ -17,6 +19,7 @@ class TronClassPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Get.put(ChangkeController());
     final auth = Get.put(AuthController());
+    LocationManagerController.ensure();
     final rawTheme = Theme.of(context);
     final theme = rawTheme.copyWith(
       colorScheme: rawTheme.colorScheme.copyWith(
@@ -166,9 +169,11 @@ class TronClassPage extends StatelessWidget {
                       ),
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
 
-                    const SizedBox(height: 24),
+                    const HomeLocationCard(),
+
+                    const SizedBox(height: 16),
 
                     Obx(() {
                       final loggedIn = auth.isLoggedIn.value;

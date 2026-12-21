@@ -30,6 +30,15 @@ class GetStorageKeys {
   /// 当前选中的学校（机构），见 [AppOrg]
   static const currentOrg = "currentOrg";
 
+  /// 收藏的常用签到位置列表
+  static const savedLocations = "savedLocations";
+
+  /// 当前生效的签到定位配置
+  static const activeLocationConfig = "activeLocationConfig";
+
+  /// 地图地点搜索历史
+  static const placeSearchHistory = "placeSearchHistory";
+
   /// 每个账号自己的设备标识：随机生成一次就固定下来，
   /// 拼 UA 和签到的 deviceId 都用它，见 [AppUserAgent]
   static String deviceProfile(String account) => "deviceProfile_$account";

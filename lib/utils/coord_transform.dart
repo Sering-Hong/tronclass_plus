@@ -1,9 +1,12 @@
 import 'dart:math';
 
+import 'package:tronclass/tronclass/radar_rollcalls/location_selection.dart';
+
 class CoordTransform {
   static const double _pi = pi;
   static const double _a = 6378245.0;
   static const double _ee = 0.00669342162296594323;
+  static const double _earthRadiusMeters = 6371000.0;
 
   static bool _outOfChina(double lat, double lon) {
     if (lon < 72.004 || lon > 137.8347) {
@@ -40,7 +43,7 @@ class CoordTransform {
     return ret;
   }
 
-  /// Converts WGS84 coordinates to GCJ-02.
+  /// 将 WGS-84 坐标转换为 GCJ-02（火星坐标）。
   static List<double> wgs84ToGcj02(double lat, double lon) {
     if (_outOfChina(lat, lon)) {
       return [lat, lon];
@@ -57,4 +60,63 @@ class CoordTransform {
     double mgLon = lon + dLon;
     return [mgLat, mgLon];
   }
+
+  /// 通过迭代反演将 GCJ-02 坐标转换为 WGS-84，精度优于 1 厘米。
+  static List<double> gcj02ToWgs84(double lat, double lon) {
+    if (_outOfChina(lat, lon)) {
+      return [lat, lon];
+    }
+    double wgsLat = lat;
+    double wgsLon = lon;
+    for (int i = 0; i < 10; i++) {
+      final projected = wgs84ToGcj02(wgsLat, wgsLon);
+      final dLat = projected[0] - lat;
+      final dLon = projected[1] - lon;
+      wgsLat -= dLat;
+      wgsLon -= dLon;
+      if (dLat.abs() < 1e-8 && dLon.abs() < 1e-8) {
+        break;
+      }
+    }
+    return [wgsLat, wgsLon];
+  }
+
+  /// 按源坐标系统一转换为 GCJ-02。
+  static List<double> toGcj02(double lat, double lon, CoordinateSystem crs) {
+    if (crs == CoordinateSystem.gcj02) {
+      return [lat, lon];
+    }
+    return wgs84ToGcj02(lat, lon);
+  }
+
+  /// 按源坐标系统一转换为 WGS-84。
+  static List<double> toWgs84(double lat, double lon, CoordinateSystem crs) {
+    if (crs == CoordinateSystem.wgs84) {
+      return [lat, lon];
+    }
+    return gcj02ToWgs84(lat, lon);
+  }
+
+  /// 使用 Haversine 公式计算两点间的球面距离（单位：米）。
+  static double distanceMeters(
+    double lat1,
+    double lon1,
+    double lat2,
+    double lon2,
+  ) {
+    final dLat = _degToRad(lat2 - lat1);
+    final dLon = _degToRad(lon2 - lon1);
+    final radLat1 = _degToRad(lat1);
+    final radLat2 = _degToRad(lat2);
+    final sinHalfLat = sin(dLat / 2.0);
+    final sinHalfLon = sin(dLon / 2.0);
+    final a =
+        sinHalfLat * sinHalfLat +
+        cos(radLat1) * cos(radLat2) * sinHalfLon * sinHalfLon;
+    final clampedA = a.clamp(0.0, 1.0);
+    final c = 2.0 * atan2(sqrt(clampedA), sqrt(1.0 - clampedA));
+    return _earthRadiusMeters * c;
+  }
+
+  static double _degToRad(double deg) => deg * _pi / 180.0;
 }

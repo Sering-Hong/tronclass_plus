@@ -5,9 +5,11 @@ import 'package:tronclass/auth/login_page.dart';
 import 'package:tronclass/auth/org_search_page.dart';
 import 'package:tronclass/auth/web_login_credential.dart';
 import 'package:tronclass/auth/webview_login_page.dart';
+import 'package:tronclass/tronclass/location/location_manager_page.dart';
 import 'package:tronclass/tronclass/number_rollcalls/number_rollcalls_page.dart';
 import 'package:tronclass/tronclass/qr_rollcalls/qr_rollcalls_page.dart';
 import 'package:tronclass/tronclass/radar_rollcalls/location_picker_page.dart';
+import 'package:tronclass/tronclass/radar_rollcalls/location_selection.dart';
 import 'package:tronclass/tronclass/radar_rollcalls/radar_rollcalls_page.dart';
 import 'package:tronclass/tronclass/rollcalls/rollcalls.dart';
 import 'package:tronclass/tronclass/tronclass.dart';
@@ -22,6 +24,7 @@ class AppRoute {
   static const String radarRollcallsPage = '/radar-rollcalls';
   static const String qrRollcallsPage = '/qr-rollcalls';
   static const String mapLocationPickerPage = '/map-picker';
+  static const String locationManagerPage = '/location-manager';
   static const String webView = '/webview';
   static const String loginPage = '/login';
   static const String accountManagerPage = '/account-manager';
@@ -48,8 +51,15 @@ class AppRoute {
     GetPage(name: qrRollcallsPage, page: () => const QrRollcallsPage()),
     GetPage(
       name: mapLocationPickerPage,
-      page: () =>
-          LocationPickerPage(args: _requireArgs<LocationPickerPageArgs>()),
+      page: () => LocationPickerPage(
+        args: _optionalArgs<LocationPickerPageArgs>(
+          const LocationPickerPageArgs(),
+        ),
+      ),
+    ),
+    GetPage(
+      name: locationManagerPage,
+      page: () => const LocationManagerPage(),
     ),
     GetPage(name: loginPage, page: () => const LoginPage()),
     GetPage(name: accountManagerPage, page: () => const AccountManagerPage()),
@@ -74,5 +84,14 @@ T _requireArgs<T>() {
   if (args is T) return args;
   throw ArgumentError(
     'Expected arguments of type $T but got ${args.runtimeType}',
+  );
+}
+
+T _optionalArgs<T>(T defaultValue) {
+  final args = Get.arguments;
+  if (args == null) return defaultValue;
+  if (args is T) return args;
+  throw ArgumentError(
+    'Expected arguments of type $T? but got ${args.runtimeType}',
   );
 }
