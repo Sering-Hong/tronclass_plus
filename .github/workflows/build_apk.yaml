@@ -6,10 +6,29 @@ on:
     branches:
       - main
 
+permissions:
+  contents: write
+
 jobs:
   build_android:
     runs-on: ubuntu-latest
     steps:
+      - name: Free disk space on runner
+        run: |
+          df -h
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /opt/ghc \
+            /usr/local/share/boost \
+            /usr/local/lib/node_modules \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/local/.ghcup \
+            /usr/share/swift \
+            /usr/local/share/chromium \
+            /usr/local/share/powershell \
+            /opt/az
+          df -h
+
       - name: Checkout code
         uses: actions/checkout@v4
 
@@ -115,3 +134,20 @@ jobs:
           name: tronclass-plus-android-apk
           path: build/app/outputs/signed-apk/*.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.PUBSPEC_VERSION }}
+          name: TronClass Plus v${{ env.PUBSPEC_VERSION }}
+          body: |
+            ## 更新内容
+            - **主页签到定位卡片**：直接在主页切换「当前位置 / 地图选点 / 收藏位置」，展示置顶收藏快捷标签。
+            - **定位与收藏管理页**：支持三种签到定位模式切换，支持地图选点、当前真实 GPS、手动经纬度（支持粘贴自动拆分及 WGS-84 / GCJ-02 切换）添加收藏，支持置顶、编辑、搜索、删除，并自动兼容 `.tcbak` 加密备份。
+            - **地图悬浮地点搜索**：支持搜索学校/教学楼/地标（Nominatim + Photon + 原生地理编码多源兜底）、本地收藏优先匹配、坐标直达与搜索历史记录，搜完可一键收藏并自动预填地名。
+            - **雷达点名无缝联动**：支持按主页配置一键直签，页内可随时切换收藏、当前位置或临时地图选点；补全 WGS-84 ↔ GCJ-02 双向转换防止重复偏移，修复多处原版稳定性隐患。
+
+            > 提示：本包使用独立签名构建，如手机已安装原版 `tronclass_plus`，请先卸载原版再安装本 APK。
+          files: build/app/outputs/signed-apk/*.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
