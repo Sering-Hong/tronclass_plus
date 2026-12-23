@@ -1,10 +1,6 @@
-# Flutter engine & plugins
--keep class io.flutter.app.** { *; }
--keep class io.flutter.plugin.** { *; }
--keep class io.flutter.util.** { *; }
--keep class io.flutter.view.** { *; }
--keep class io.flutter.embedding.** { *; }
+# App entry point
 -keep class com.verygoodapp.tronclass.MainActivity { *; }
+-dontwarn com.google.android.play.core.**
 
 # MapLibre GL native JNI callbacks
 -keep class org.maplibre.** { *; }
