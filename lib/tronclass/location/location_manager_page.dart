@@ -58,6 +58,15 @@ class _LocationManagerPageState extends State<LocationManagerPage> {
                   title: Text('一键解析课表教室并收藏'),
                 ),
               ),
+              PopupMenuItem(
+                value: 'export_classpulse',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.send_outlined),
+                  title: Text('导出课表+坐标给 ClassPulse'),
+                ),
+              ),
               PopupMenuDivider(),
               PopupMenuItem(
                 value: 'export_clipboard',
@@ -241,6 +250,11 @@ class _LocationManagerPageState extends State<LocationManagerPage> {
                           onPressed: _handleBatchResolveRooms,
                           icon: const Icon(Icons.auto_awesome_outlined, size: 18),
                           label: const Text('一键解析课表教室并收藏'),
+                        ),
+                        FilledButton.tonalIcon(
+                          onPressed: _handleExportToClassPulse,
+                          icon: const Icon(Icons.send_outlined, size: 18),
+                          label: const Text('导出课表+坐标给 ClassPulse'),
                         ),
                         OutlinedButton.icon(
                           onPressed: () =>
@@ -993,6 +1007,8 @@ class _LocationManagerPageState extends State<LocationManagerPage> {
     switch (value) {
       case 'batch_resolve':
         await _handleBatchResolveRooms();
+      case 'export_classpulse':
+        await _handleExportToClassPulse();
       case 'export_clipboard':
         await exportCampusLocationsToClipboard(_controller);
       case 'export_file':
@@ -1002,6 +1018,13 @@ class _LocationManagerPageState extends State<LocationManagerPage> {
       case 'import_file':
         await importCampusLocationsFromFile(_controller);
     }
+  }
+
+  Future<void> _handleExportToClassPulse() async {
+    await showExportCampusBundleDialog(
+      context,
+      controller: _controller,
+    );
   }
 
   Future<void> _handleBatchResolveRooms() async {

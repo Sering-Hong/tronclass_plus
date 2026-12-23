@@ -73,6 +73,7 @@ jobs:
             test/auto_rollcall_test.dart \
             test/auto_rollcall_sync_test.dart \
             test/campus_location_transfer_test.dart \
+            test/campus_bundle_export_test.dart \
             test/reminder_delivery_test.dart \
             test/campus_test.dart \
             test/check_in_test.dart \
@@ -90,6 +91,7 @@ jobs:
             test/auto_rollcall_test.dart \
             test/auto_rollcall_sync_test.dart \
             test/campus_location_transfer_test.dart \
+            test/campus_bundle_export_test.dart \
             test/reminder_delivery_test.dart \
             test/campus_test.dart \
             test/check_in_test.dart \
@@ -162,13 +164,13 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.PUBSPEC_VERSION }}
-          name: TronClass Plus v${{ env.PUBSPEC_VERSION }}
+          name: tronclass v${{ env.PUBSPEC_VERSION }}
           body: |
             ## 更新内容
-            - **课表导入与自动点名联动**：整合课表、作业、点名记录与通知提醒，确认教室位置后自动写入收藏并切换首页当前定位；支持「已收藏教室一键直达」（首次仍先地图确认，长按「自动点名」可随时重选）。
-            - **课表教室批量预解析与共享坐标 JSON**：支持一键按课表顺序解析并收藏学期全部教室，支持标准 `campus_locations_v1` JSON 导出（WGS-84）与导入（自动识别 WGS-84 / GCJ-02 / BD-09 并去重）。
-            - **自适应签到提醒与通知直达**：上课前后 15 分钟内按 25 秒高频检查，非上课窗口放宽至 105 秒省电；点击通知可直接打开对应签到任务，登出自动清理通知。
-            - **定位与收藏管理增强**：支持主页快捷切换、地图悬浮多源搜索、WGS-84 / GCJ-02 / BD-09 坐标转换及 `.tcbak` 加密备份兼容。
+            - **一键同步课表与教室坐标至 ClassPulse（`campus_bundle_v1`）**：支持将整学期课表自动按周折叠并与收藏/已确认教室坐标（统一 WGS-84）打包为联包，支持通过 Android Intent 一键直传到 `ClassPulse`，也支持复制 JSON 与保存 `.json` 文件。
+            - **全新名称与图标**：应用正式更名为 `tronclass`，同步启用全新自适应应用图标。
+            - **课表导入与自动点名联动**：整合课表、作业、点名记录与通知提醒，确认教室位置后自动写入收藏并切换首页当前定位；支持「已收藏教室一键直达」与学期教室一键批量预解析。
+            - **自适应签到提醒与定位管理**：上课前后 15 分钟内按 25 秒高频检查，非上课窗口放宽至 105 秒省电；支持 WGS-84 / GCJ-02 / BD-09 坐标转换与 `.tcbak` 加密备份兼容。
 
             > 提示：本包使用独立签名构建，如手机已安装原版 `tronclass_plus`，请先卸载原版再安装本 APK。
           files: build/app/outputs/signed-apk/*.apk

@@ -174,6 +174,28 @@ class RoomLocationStore {
     }
   }
 
+  Map<String, LocationSelectionResult> loadAll() {
+    final raw = _readAll();
+    final result = <String, LocationSelectionResult>{};
+    for (final entry in raw.entries) {
+      final value = entry.value;
+      if (value is! Map) continue;
+      try {
+        final selection = LocationSelectionResult.fromMap(
+          Map<String, dynamic>.from(value),
+        );
+        final displayName = (selection.name?.trim().isNotEmpty == true)
+            ? selection.name!.trim()
+            : entry.key.trim();
+        if (displayName.isEmpty) continue;
+        result[displayName] = selection;
+      } catch (_) {
+        // 忽略损坏的教室记忆条目
+      }
+    }
+    return result;
+  }
+
   Future<void> save(String room, LocationSelectionResult selection) async {
     final clean = room.trim();
     if (clean.isEmpty) return;

@@ -61,6 +61,8 @@ class MainActivity : FlutterActivity() {
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result -> handle(call, result) }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, HANDOFF_CHANNEL)
+            .setMethodCallHandler { call, result -> handleCampusHandoff(call, result) }
     }
 
     private fun cancelCampusNotifications() {
@@ -89,7 +91,7 @@ class MainActivity : FlutterActivity() {
         val id = call.argument<Number>("id")?.toInt()
             ?: return result.error("id", "无任务编号", null)
         val title = call.argument<String>("title")?.takeIf { it.isNotBlank() }
-            ?: "肥龙的智慧校园 · 签到提醒"
+            ?: "tronclass · 签到提醒"
         val body = call.argument<String>("body") ?: ""
         val card = call.argument<String>("card")?.takeIf { it.isNotBlank() } ?: body
         val actionLabel = call.argument<String>("action")?.takeIf { it.isNotBlank() }
@@ -279,8 +281,43 @@ class MainActivity : FlutterActivity() {
         return uri.lastPathSegment ?: "未命名"
     }
 
+    private fun handleCampusHandoff(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "sendToChaoxing" -> {
+                val json = call.argument<String>("json")
+                if (json.isNullOrBlank()) {
+                    result.success(mapOf("ok" to false, "reason" to "empty"))
+                    return
+                }
+                if (json.toByteArray(Charsets.UTF_8).size > MAX_HANDOFF_BYTES) {
+                    result.success(mapOf("ok" to false, "reason" to "too_large"))
+                    return
+                }
+                val intent = Intent(CHAOXING_IMPORT_ACTION)
+                    .setPackage(CHAOXING_PACKAGE)
+                    .putExtra("campus_bundle_json", json)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try {
+                    startActivity(intent)
+                    result.success(mapOf("ok" to true))
+                } catch (_: ActivityNotFoundException) {
+                    result.success(mapOf("ok" to false, "reason" to "not_installed"))
+                } catch (_: Exception) {
+                    result.success(mapOf("ok" to false, "reason" to "error"))
+                }
+            }
+
+            else -> result.notImplemented()
+        }
+    }
+
     private companion object {
         const val CHANNEL = "tronclass/storage_access"
+        const val HANDOFF_CHANNEL = "tronclass/campus_handoff"
+        const val CHAOXING_PACKAGE = "org.aquamarine5.brainspark.chaoxingsignfaker"
+        const val CHAOXING_IMPORT_ACTION =
+            "org.aquamarine5.brainspark.chaoxingsignfaker.action.IMPORT_CAMPUS_BUNDLE"
+        const val MAX_HANDOFF_BYTES = 180_000
         const val REQUEST_OPEN = 0x5AF0
         const val REQUEST_CREATE = 0x5AF1
     }

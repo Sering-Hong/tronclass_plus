@@ -37,7 +37,7 @@ class TronClassPlusApp extends StatelessWidget {
       ),
       child: GetMaterialApp(
         navigatorKey: AppRoute.navigatorKey,
-        title: '肥龙的智慧校园',
+        title: 'tronclass',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           useMaterial3: true,

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:tronclass/campus/planner.dart';
 import 'package:tronclass/common/toast.dart';
 import 'package:tronclass/data/backup/storage_access.dart';
@@ -11,8 +12,11 @@ import 'package:tronclass/data/changke_client.dart';
 import 'package:tronclass/data/get_storage.dart';
 import 'package:tronclass/data/org_store.dart';
 import 'package:tronclass/tronclass/location/auto_rollcall.dart';
+import 'package:tronclass/tronclass/location/campus_bundle_export.dart';
 import 'package:tronclass/tronclass/location/campus_location_transfer.dart';
 import 'package:tronclass/tronclass/location/location_manager_controller.dart';
+import 'package:tronclass/tronclass/location/location_models.dart';
+import 'package:tronclass/tronclass/radar_rollcalls/location_selection.dart';
 
 /// 解析当前登录账号课表中的所有教室并批量收藏。
 ///
@@ -459,5 +463,295 @@ Future<CampusLocationImportResult?> importCampusLocationsFromFile(
   } catch (_) {
     toastFailure0('导入文件失败');
     return null;
+  }
+}
+
+/// 打开「导出课表给 ClassPulse」联包导出对话框（支持一键直传、复制 JSON、保存文件）。
+Future<void> showExportCampusBundleDialog(
+  BuildContext context, {
+  required LocationManagerController controller,
+  Planner? planner,
+  String? orgScope,
+}) async {
+  final client = ChangkeClient.instance;
+  final Planner resolvedPlanner;
+  if (planner != null) {
+    resolvedPlanner = planner;
+  } else if (client.isLoggedIn) {
+    final raw = getStorage.read<String>(
+      accountKey(client.orgKey, client.username),
+    );
+    if (raw != null && raw.isNotEmpty) {
+      Planner loaded;
+      try {
+        loaded = Planner.read(raw);
+      } catch (_) {
+        loaded = Planner();
+      }
+      resolvedPlanner = loaded;
+    } else {
+      resolvedPlanner = Planner();
+    }
+  } else {
+    resolvedPlanner = Planner();
+  }
+
+  final scope = orgScope ?? client.orgKey;
+  final rememberedRooms = RoomLocationStore(scope: scope).loadAll();
+  final favorites = controller.favorites.toList(growable: false);
+
+  if (resolvedPlanner.lessons.isEmpty &&
+      favorites.isEmpty &&
+      rememberedRooms.isEmpty) {
+    toastFailure0('当前没有可导出的课表或收藏教室坐标');
+    return;
+  }
+
+  if (!context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    builder: (_) => _ExportCampusBundleDialog(
+      planner: resolvedPlanner,
+      favorites: favorites,
+      rememberedRooms: rememberedRooms,
+    ),
+  );
+}
+
+class _ExportCampusBundleDialog extends StatefulWidget {
+  final Planner planner;
+  final List<SavedLocation> favorites;
+  final Map<String, LocationSelectionResult> rememberedRooms;
+
+  const _ExportCampusBundleDialog({
+    required this.planner,
+    required this.favorites,
+    required this.rememberedRooms,
+  });
+
+  @override
+  State<_ExportCampusBundleDialog> createState() =>
+      _ExportCampusBundleDialogState();
+}
+
+class _ExportCampusBundleDialogState extends State<_ExportCampusBundleDialog> {
+  bool _includeLocations = true;
+  bool _busy = false;
+  late final CampusBundleExportData _withLocations;
+  late final CampusBundleExportData _lessonsOnly;
+
+  @override
+  void initState() {
+    super.initState();
+    final exportedAt = DateTime.now();
+    _withLocations = buildCampusBundleExport(
+      widget.planner,
+      widget.favorites,
+      rememberedRooms: widget.rememberedRooms,
+      includeLocations: true,
+      exportedAt: exportedAt,
+    );
+    _lessonsOnly = buildCampusBundleExport(
+      widget.planner,
+      widget.favorites,
+      rememberedRooms: widget.rememberedRooms,
+      includeLocations: false,
+      exportedAt: exportedAt,
+    );
+  }
+
+  CampusBundleExportData get _currentBundle =>
+      _includeLocations ? _withLocations : _lessonsOnly;
+
+  Rect? _shareOrigin() {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  Future<bool> _shareOrCopyFallback(String jsonText, Rect? origin) async {
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text: jsonText,
+          subject: suggestedCampusBundleFileName(),
+          sharePositionOrigin: origin,
+        ),
+      );
+      return true;
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: jsonText));
+      return false;
+    }
+  }
+
+  Future<void> _handleDirectSend() async {
+    if (_busy) return;
+    final bundle = _currentBundle;
+    final summary = bundle.summary;
+    if (summary.foldedLessonCount == 0 && summary.locationCount == 0) {
+      toastFailure0('当前没有可导出的课表或教室坐标');
+      return;
+    }
+    final origin = _shareOrigin();
+    setState(() => _busy = true);
+    try {
+      final compactPayload = prepareCompactHandoffJson(bundle.json);
+      final status = await CampusHandoffBridge.sendToClassPulse(compactPayload);
+      if (!mounted) return;
+      switch (status) {
+        case CampusHandoffStatus.sent:
+          toastSuccess0('已调起 ClassPulse 导入联包');
+          Navigator.of(context).pop();
+        case CampusHandoffStatus.notInstalled:
+          await Clipboard.setData(ClipboardData(text: bundle.json));
+          toast('未检测到 ClassPulse，已将联包 JSON 复制到剪贴板');
+        case CampusHandoffStatus.tooLarge:
+          final shared = await _shareOrCopyFallback(bundle.json, origin);
+          toast(
+            shared
+                ? '联包体积较大，已打开系统分享（也可保存为 .json 文件）'
+                : '联包体积较大，已将联包 JSON 复制到剪贴板',
+          );
+        case CampusHandoffStatus.unsupportedPlatform:
+        case CampusHandoffStatus.error:
+          await Clipboard.setData(ClipboardData(text: bundle.json));
+          toast('当前无法直传到 ClassPulse，已将联包 JSON 复制到剪贴板');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  Future<void> _handleCopyJson() async {
+    if (_busy) return;
+    final bundle = _currentBundle;
+    final summary = bundle.summary;
+    if (summary.foldedLessonCount == 0 && summary.locationCount == 0) {
+      toastFailure0('当前没有可导出的课表或教室坐标');
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: bundle.json));
+    toastSuccess0(
+      '已复制联包 JSON（${summary.foldedLessonCount} 门周期课 + ${summary.locationCount} 个教室坐标）',
+    );
+  }
+
+  Future<void> _handleSaveFile() async {
+    if (_busy) return;
+    final bundle = _currentBundle;
+    final summary = bundle.summary;
+    if (summary.foldedLessonCount == 0 && summary.locationCount == 0) {
+      toastFailure0('当前没有可导出的课表或教室坐标');
+      return;
+    }
+    final origin = _shareOrigin();
+    setState(() => _busy = true);
+    try {
+      final savedName = await StorageAccess.createDocument(
+        name: suggestedCampusBundleFileName(),
+        bytes: Uint8List.fromList(utf8.encode(bundle.json)),
+      );
+      if (savedName == null) return;
+      toastSuccess0('已导出到文件：$savedName');
+    } on MissingPluginException {
+      final shared = await _shareOrCopyFallback(bundle.json, origin);
+      toast(
+        shared
+            ? '当前平台暂不支持文件保存，已打开系统分享'
+            : '当前平台暂不支持文件保存，已复制联包 JSON 到剪贴板',
+      );
+    } on PlatformException {
+      final shared = await _shareOrCopyFallback(bundle.json, origin);
+      toast(shared ? '保存文件失败，已改用系统分享' : '保存文件失败，已复制联包 JSON 到剪贴板');
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: bundle.json));
+      toastFailure0('保存文件失败，已将联包 JSON 复制到剪贴板');
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final summary = _currentBundle.summary;
+
+    return AlertDialog(
+      title: const Text('导出课表给 ClassPulse'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                '共 ${summary.foldedLessonCount} 门周期课'
+                '（来自 ${summary.rawOccurrenceCount} 节课次）'
+                '+ ${summary.locationCount} 个收藏教室坐标',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('同时打包收藏教室坐标'),
+              subtitle: Text(
+                '统一转换为 WGS-84，便于 ClassPulse 直接复用教室坐标',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              value: _includeLocations,
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() => _includeLocations = value),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _busy ? null : _handleDirectSend,
+              icon: _busy
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.send_rounded, size: 18),
+              label: const Text('一键直传到 ClassPulse'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _handleCopyJson,
+              icon: const Icon(Icons.copy_all_outlined, size: 18),
+              label: const Text('复制联包 JSON'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _handleSaveFile,
+              icon: const Icon(Icons.save_alt_outlined, size: 18),
+              label: const Text('保存 .json 文件'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          child: const Text('关闭'),
+        ),
+      ],
+    );
   }
 }

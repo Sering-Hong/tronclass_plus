@@ -681,6 +681,17 @@ class _DashboardState extends State<_Dashboard> with WidgetsBindingObserver {
     message(result.summary);
   }
 
+  Future<void> _exportToClassPulse() async {
+    if (!current) return;
+    final locationController = LocationManagerController.ensure();
+    await showExportCampusBundleDialog(
+      context,
+      controller: locationController,
+      planner: plan,
+      orgScope: client.orgKey,
+    );
+  }
+
   Widget week() {
     final monday = day.subtract(Duration(days: day.weekday - 1));
     return ListView(
@@ -730,6 +741,11 @@ class _DashboardState extends State<_Dashboard> with WidgetsBindingObserver {
               onPressed: _resolveTimetableRooms,
               icon: const Icon(Icons.auto_awesome_outlined, size: 18),
               label: const Text('解析教室'),
+            ),
+            OutlinedButton.icon(
+              onPressed: _exportToClassPulse,
+              icon: const Icon(Icons.send_outlined, size: 18),
+              label: const Text('传给 ClassPulse'),
             ),
             FilledButton(onPressed: () => add(), child: const Text('＋ 新课')),
           ],
