@@ -44,6 +44,11 @@ class AccountManagerController extends GetxController {
   Future<void> switchToAccount(SavedAccount account) async {
     if (isProcessing.value) return;
     isProcessing.value = true;
+    final previousOrg = AppOrg.current;
+    final previousUsername = getStorage.read<String>(
+      GetStorageKeys.lastLoginUsername,
+    );
+    var switched = false;
     try {
       await AppOrg.setCurrent(account.org);
       final client = ChangkeClient.getInstance(
@@ -66,6 +71,7 @@ class AccountManagerController extends GetxController {
 
       final name = profile['name'];
       await getStorage.write(GetStorageKeys.lastLoginUsername, account.username);
+      switched = true;
       refreshCurrentUser();
       if (Get.isRegistered<AuthController>()) {
         Get.find<AuthController>().refreshState();
@@ -77,6 +83,17 @@ class AccountManagerController extends GetxController {
     } catch (e) {
       toastFailure0('切换失败：$e');
     } finally {
+      if (!switched) {
+        await AppOrg.setCurrent(previousOrg);
+        if (previousUsername != null && previousUsername.isNotEmpty) {
+          ChangkeClient.getInstance(
+            username: previousUsername,
+            org: previousOrg,
+          );
+        } else {
+          ChangkeClient.getInstance(org: previousOrg);
+        }
+      }
       isProcessing.value = false;
     }
   }

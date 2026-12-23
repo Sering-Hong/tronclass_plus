@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:tronclass/auth/generic_login.dart';
+import 'package:tronclass/auth/org_search_logic.dart';
 import 'package:tronclass/auth/public_login.dart';
 import 'package:tronclass/auth/web_login_credential.dart';
 import 'package:tronclass/data/model/tron_org.dart';
@@ -69,18 +70,24 @@ class _OrgSearchPageState extends State<OrgSearchPage> {
       _isSearching = true;
       _error = null;
     });
+    final local = localOrgMatches(keyword);
     try {
-      final orgs = await OrgService.search(_dio, keyword);
+      final orgs = await OrgService.search(_dio, keyword, area: 'cn');
       if (!mounted || keyword != _keyword) return;
       setState(() {
-        _results = orgs;
+        _results = mergeOrgSearchResults(keyword: keyword, remote: orgs);
         _isSearching = false;
       });
     } catch (e) {
       if (!mounted || keyword != _keyword) return;
       setState(() {
         _isSearching = false;
-        _error = '搜索失败：$e';
+        if (local.isNotEmpty) {
+          _results = local;
+        } else {
+          _results = const [];
+          _error = '搜索失败：$e';
+        }
       });
     }
   }
@@ -163,7 +170,9 @@ class _OrgSearchPageState extends State<OrgSearchPage> {
     }
     if (_results.isEmpty) {
       return _Hint(
-        icon: _isSearching ? Icons.hourglass_empty : Icons.sentiment_dissatisfied,
+        icon: _isSearching
+            ? Icons.hourglass_empty
+            : Icons.sentiment_dissatisfied,
         text: _isSearching ? '正在搜索...' : '没找到这所学校，换个关键词试试',
       );
     }

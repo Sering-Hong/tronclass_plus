@@ -32,7 +32,7 @@ class LoginPage extends StatelessWidget {
     if (args is String) {
       initialUsername = args;
     } else if (args is Map) {
-      final map = Map<String, dynamic>.from(args as Map);
+      final map = Map<String, dynamic>.from(args);
       final user = map['username'];
       final pass = map['password'];
       if (user is String) initialUsername = user;
@@ -90,7 +90,7 @@ class LoginPage extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 12),
                                   Text(
-                                    '登录 TronClass Plus',
+                                    '登录 肥龙的智慧校园',
                                     style: Theme.of(
                                       context,
                                     ).textTheme.titleLarge,
@@ -157,13 +157,16 @@ class LoginPage extends StatelessWidget {
                           () => ElevatedButton(
                             onPressed: controller.isSubmitting.value
                                 ? null
-                                : controller.submit,
+                                : () async {
+                                    final ok = await controller.submitPrimary();
+                                    if (ok) Get.back(result: true);
+                                  },
                             style: ElevatedButton.styleFrom(
                               minimumSize: const Size(double.infinity, 50),
                             ),
                             child: controller.isSubmitting.value
                                 ? const Text('正在登录...')
-                                : Text('${AppOrg.guet.orgName}登录'),
+                                : Text('${AppOrg.szu.orgName}登录'),
                           ),
                         ),
                         const SizedBox(height: 12),

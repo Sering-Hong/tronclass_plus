@@ -1,3 +1,4 @@
+import '../../campus/check_in.dart' show validScan;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:kt_dart/kt.dart';
@@ -11,13 +12,16 @@ import '../common.dart';
 import 'sign_result.dart';
 
 class QrRollcallsPage extends StatefulWidget {
-  const QrRollcallsPage({super.key});
+  final int? expectedId;
+  const QrRollcallsPage({super.key, this.expectedId});
 
   @override
   State<QrRollcallsPage> createState() => _QrRollcallsPageState();
 }
 
 class _QrRollcallsPageState extends State<QrRollcallsPage> {
+  bool _processing = false;
+  final _account = ChangkeClient.instance;
   final _scanController = WxScanViewController();
 
   bool hasCustomVibrationsSupport = false;
@@ -65,9 +69,11 @@ class _QrRollcallsPageState extends State<QrRollcallsPage> {
             builder: (context, _) => _scanController.hasTorch
                 ? IconButton(
                     onPressed: _scanController.toggleTorch,
-                    icon: Icon(_scanController.torchEnabled
-                        ? Icons.flash_off_outlined
-                        : Icons.flash_on_outlined),
+                    icon: Icon(
+                      _scanController.torchEnabled
+                          ? Icons.flash_off_outlined
+                          : Icons.flash_on_outlined,
+                    ),
                   )
                 : const SizedBox.shrink(),
           ),
@@ -84,12 +90,14 @@ class _QrRollcallsPageState extends State<QrRollcallsPage> {
 
   void _handleScanError(Object error) {
     if (!mounted) return;
-    Get.to(() => ChangkeSignResult(
-          successful: false,
-          message: error is WxScanPermissionDenied
-              ? "请允许相机权限才能进行扫描二维码"
-              : "初始化失败，请重试",
-        ))?.then((_) {
+    Get.to(
+      () => ChangkeSignResult(
+        successful: false,
+        message: error is WxScanPermissionDenied
+            ? "请允许相机权限才能进行扫描二维码"
+            : "初始化失败，请重试",
+      ),
+    )?.then((_) {
       // 返回后退出页面
       if (mounted) Get.back();
     });
@@ -97,6 +105,8 @@ class _QrRollcallsPageState extends State<QrRollcallsPage> {
 
   // 处理扫描结果
   void _handleScanResult(ScanResult result) {
+    if (!mounted || _processing) return;
+    _processing = true;
     if (hasCustomVibrationsSupport) {
       Vibration.vibrate(duration: 100);
     } else {
@@ -114,37 +124,55 @@ class _QrRollcallsPageState extends State<QrRollcallsPage> {
       final rollcallId = codeData['rollcallId']?.toString();
       final data = codeData['data'];
 
-      if (rollcallId == null || data == null) {
+      if (_account != ChangkeClient.instance || !_account.isLoggedIn) {
+        _failAndRescan("账号已变化，请重新进入扫码");
+        return;
+      }
+      if (rollcallId != null &&
+          widget.expectedId != null &&
+          rollcallId != widget.expectedId.toString()) {
+        _failAndRescan("该二维码与所选点名任务不一致，请重新扫码");
+        return;
+      }
+      if (rollcallId == null ||
+          data is! String ||
+          !validScan(rollcallId, data, widget.expectedId)) {
         _failAndRescan("二维码格式错误");
         return;
       }
 
       // 立即导航到签到结果页面，显示"正在签到中"
-      Get.to(() => QrSignResultPage(
-            rollcallId: rollcallId,
-            data: data,
-            onBack: () {
-              Get.back(); // 返回到扫描页面
-              _restartScan(); // 重新开始扫描
-            },
-          ))?.then((_) {
-        // 无论如何返回都确保相机重启
+      Get.to(
+        () => QrSignResultPage(
+          rollcallId: rollcallId,
+          data: data,
+          onBack: () {
+            Get.back(); // 返回到扫描页面
+          },
+        ),
+      )?.then((success) {
+        if (!mounted) return;
+        if (success == true) {
+          Get.back();
+          return;
+        }
         _restartScan();
       });
     } catch (e) {
-      print("扫描处理错误: $e");
       _failAndRescan("处理扫描结果时出错");
     }
   }
 
   void _failAndRescan(String message) {
     if (!mounted) return;
-    Get.to(() => ChangkeSignResult(successful: false, message: message))
-        ?.then((_) => _restartScan());
+    Get.to(
+      () => ChangkeSignResult(successful: false, message: message),
+    )?.then((_) => _restartScan());
   }
 
   // 重新开始扫描
   void _restartScan() {
+    _processing = false;
     if (mounted) _scanController.resume();
   }
 }
@@ -184,35 +212,36 @@ class _QrSignResultPageState extends State<QrSignResultPage> {
       final deviceId = ChangkeClient.instance.deviceId;
 
       // 真实的API调用
-      final response = await TronClassService.signQr(
-        ChangkeClient.instance.dio,
-        rollcallId: widget.rollcallId,
-        data: widget.data,
-        deviceId: deviceId,
-      ).timeout(
-        Duration(seconds: 30),
-        onTimeout: () {
-          throw Exception("网络请求超时");
-        },
-      );
+      final response =
+          await TronClassService.signQr(
+            ChangkeClient.instance.dio,
+            rollcallId: widget.rollcallId,
+            data: widget.data,
+            deviceId: deviceId,
+          ).timeout(
+            Duration(seconds: 30),
+            onTimeout: () {
+              throw Exception("网络请求超时");
+            },
+          );
 
       final responseData = response.data;
-      final int? id = responseData?["id"];
+
       final String? status = responseData?["status"];
       final bool isSuccessful =
           response.statusCode == 200 && status == "on_call";
 
       if (mounted) {
         setState(() {
-          currentState =
-              isSuccessful ? QrSignState.success : QrSignState.failure;
+          currentState = isSuccessful
+              ? QrSignState.success
+              : QrSignState.failure;
           message = isSuccessful
               ? getMappingMessage("success")
               : getMappingMessage(responseData?['message'] ?? "failed");
         });
       }
     } catch (e) {
-      print("签到错误: $e");
       if (mounted) {
         setState(() {
           currentState = QrSignState.failure;
@@ -244,10 +273,7 @@ class _QrSignResultPageState extends State<QrSignResultPage> {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [
-                  Color(0xFF01b9bb),
-                  Color(0xFF29cbcd),
-                ],
+                colors: [Color(0xFF01b9bb), Color(0xFF29cbcd)],
               ),
             ),
             child: SafeArea(
@@ -268,8 +294,11 @@ class _QrSignResultPageState extends State<QrSignResultPage> {
                               Get.back();
                             }
                           },
-                          icon: const Icon(Icons.arrow_back_ios,
-                              color: Colors.white, size: 20),
+                          icon: const Icon(
+                            Icons.arrow_back_ios,
+                            color: Colors.white,
+                            size: 20,
+                          ),
                         ),
                         const Expanded(
                           child: Center(
@@ -338,9 +367,7 @@ class _QrSignResultPageState extends State<QrSignResultPage> {
 
     // 成功失败状态保持原有样式
     return Scaffold(
-      appBar: AppBar(
-        title: Text("二维码签到"),
-      ),
+      appBar: AppBar(title: Text("二维码签到")),
       body: SafeArea(
         child: Column(
           children: [
@@ -351,13 +378,17 @@ class _QrSignResultPageState extends State<QrSignResultPage> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 64.0, vertical: 32),
+                        horizontal: 64.0,
+                        vertical: 32,
+                      ),
                       child: _buildStateWidget(),
                     ),
-                    Text(_getStateTitle(),
-                        style: Theme.of(context).textTheme.titleMedium),
+                    Text(
+                      _getStateTitle(),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                     SizedBox(height: 12),
-                    Text(message)
+                    Text(message),
                   ],
                 ),
               ),
@@ -379,8 +410,7 @@ class _QrSignResultPageState extends State<QrSignResultPage> {
               child: FilledButton(
                 onPressed: () {
                   if (currentState == QrSignState.success) {
-                    // 成功时直接退出到上一级页面
-                    Get.back();
+                    Get.back(result: true);
                   } else {
                     // 失败时调用onBack回调（返回扫描页面）
                     if (widget.onBack != null) {
@@ -396,19 +426,24 @@ class _QrSignResultPageState extends State<QrSignResultPage> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                  backgroundColor: WidgetStateProperty.all(Color(
+                  backgroundColor: WidgetStateProperty.all(
+                    Color(
                       currentState == QrSignState.success
                           ? 0xff1DB6C2
-                          : 0xffff4853)),
+                          : 0xffff4853,
+                    ),
+                  ),
                   elevation: WidgetStateProperty.all(0),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12.0),
-                  child: Text(currentState == QrSignState.success ? '完成' : '重试',
-                      style: TextStyle(fontSize: 16)),
+                  child: Text(
+                    currentState == QrSignState.success ? '完成' : '重试',
+                    style: TextStyle(fontSize: 16),
+                  ),
                 ),
               ),
-            )
+            ),
           ],
         ),
       ),
@@ -419,16 +454,10 @@ class _QrSignResultPageState extends State<QrSignResultPage> {
     switch (currentState) {
       case QrSignState.loading:
         return const Center(
-          child: CircularProgressIndicator(
-            color: Colors.white,
-            strokeWidth: 3,
-          ),
+          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3),
         );
       case QrSignState.success:
-        return Image.asset(
-          "assets/images/qr_sign_ok.png",
-          fit: BoxFit.contain,
-        );
+        return Image.asset("assets/images/qr_sign_ok.png", fit: BoxFit.contain);
       case QrSignState.failure:
         return Image.asset(
           "assets/images/qr_sign_failed.png",

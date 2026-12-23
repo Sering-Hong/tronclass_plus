@@ -1,6 +1,20 @@
 import 'package:tronclass/tronclass/radar_rollcalls/location_selection.dart';
 import 'package:tronclass/utils/coord_transform.dart';
 
+/// 归一化地点/教室名称（去空白、标点并转小写），用于跨来源去重与匹配。
+String normalizeLocationName(String raw) {
+  return raw
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'[\s,，.。·\-_/\\()（）【】\[\]]+'), '');
+}
+
+/// 去除括号补充说明后归一化名称（如 "致理楼L1-307（机房）" -> "致理楼l1307"）。
+String normalizeLocationBaseName(String raw) {
+  final stripped = raw.replaceAll(RegExp(r'[（(][^）)]*[）)]'), '');
+  return normalizeLocationName(stripped);
+}
+
 /// 雷达签到定位模式
 enum LocationMode {
   /// 签到时自动使用设备当前实时 GPS 位置
@@ -238,11 +252,15 @@ class ActiveLocationConfig {
   final SavedLocation? customLocation;
   final SavedLocation? lastRealLocation;
 
+  /// 已收藏/已确认教室在自动点名时是否跳过地图确认，直接切换定位并开始点名。
+  final bool quickAutoRollcall;
+
   const ActiveLocationConfig({
     this.mode = LocationMode.pickOnRollcall,
     this.selectedFavoriteId,
     this.customLocation,
     this.lastRealLocation,
+    this.quickAutoRollcall = true,
   });
 
   ActiveLocationConfig copyWith({
@@ -253,6 +271,7 @@ class ActiveLocationConfig {
     bool clearCustomLocation = false,
     SavedLocation? lastRealLocation,
     bool clearLastRealLocation = false,
+    bool? quickAutoRollcall,
   }) {
     return ActiveLocationConfig(
       mode: mode ?? this.mode,
@@ -265,6 +284,7 @@ class ActiveLocationConfig {
       lastRealLocation: clearLastRealLocation
           ? null
           : (lastRealLocation ?? this.lastRealLocation),
+      quickAutoRollcall: quickAutoRollcall ?? this.quickAutoRollcall,
     );
   }
 
@@ -275,6 +295,7 @@ class ActiveLocationConfig {
       if (customLocation != null) 'customLocation': customLocation!.toJson(),
       if (lastRealLocation != null)
         'lastRealLocation': lastRealLocation!.toJson(),
+      'quickAutoRollcall': quickAutoRollcall,
     };
   }
 
@@ -300,11 +321,16 @@ class ActiveLocationConfig {
         ? SavedLocation.fromJson(Map<String, dynamic>.from(rawLastReal))
         : null;
 
+    final quickAutoRollcall = json['quickAutoRollcall'] is bool
+        ? json['quickAutoRollcall'] as bool
+        : true;
+
     return ActiveLocationConfig(
       mode: mode,
       selectedFavoriteId: selectedFavoriteId,
       customLocation: customLocation,
       lastRealLocation: lastRealLocation,
+      quickAutoRollcall: quickAutoRollcall,
     );
   }
 
@@ -315,10 +341,16 @@ class ActiveLocationConfig {
         other.mode == mode &&
         other.selectedFavoriteId == selectedFavoriteId &&
         other.customLocation == customLocation &&
-        other.lastRealLocation == lastRealLocation;
+        other.lastRealLocation == lastRealLocation &&
+        other.quickAutoRollcall == quickAutoRollcall;
   }
 
   @override
-  int get hashCode =>
-      Object.hash(mode, selectedFavoriteId, customLocation, lastRealLocation);
+  int get hashCode => Object.hash(
+    mode,
+    selectedFavoriteId,
+    customLocation,
+    lastRealLocation,
+    quickAutoRollcall,
+  );
 }

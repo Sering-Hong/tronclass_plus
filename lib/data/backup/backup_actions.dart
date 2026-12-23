@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:tronclass/common/toast.dart';
 import 'package:tronclass/data/backup/backup_service.dart';
 import 'package:tronclass/data/backup/storage_access.dart';
+import 'package:tronclass/tronclass/location/location_manager_controller.dart';
 
 /// 备份的界面流程：问密码、选存哪、选文件、报结果。
 class BackupActions {
@@ -83,6 +84,9 @@ class BackupActions {
 
     try {
       final summary = await BackupService.importBytes(bytes, password);
+      if (Get.isRegistered<LocationManagerController>()) {
+        Get.find<LocationManagerController>().reload();
+      }
       final exportedAt = summary.exportedAt;
       await _showMessage(
         '导入完成',

@@ -12,7 +12,7 @@ import 'package:tronclass/tronclass/radar_rollcalls/location_picker_page.dart';
 import 'package:tronclass/tronclass/radar_rollcalls/location_selection.dart';
 import 'package:tronclass/tronclass/radar_rollcalls/radar_rollcalls_page.dart';
 import 'package:tronclass/tronclass/rollcalls/rollcalls.dart';
-import 'package:tronclass/tronclass/tronclass.dart';
+import 'package:tronclass/campus/shell.dart';
 import 'package:tronclass/webview/webview.dart';
 
 class AppRoute {
@@ -36,7 +36,7 @@ class AppRoute {
   static const String webviewLoginPage = '/webview-login';
 
   static final List<GetPage<dynamic>> routes = [
-    GetPage(name: tronClassPage, page: () => const TronClassPage()),
+    GetPage(name: tronClassPage, page: () => const CampusShell()),
     GetPage(name: rollcallListPage, page: () => const RollcallListPage()),
     GetPage(
       name: numberRollcallsPage,
@@ -48,7 +48,12 @@ class AppRoute {
       page: () =>
           RadarRollcallsPage(args: _requireArgs<RadarRollcallsPageArgs>()),
     ),
-    GetPage(name: qrRollcallsPage, page: () => const QrRollcallsPage()),
+    GetPage(
+      name: qrRollcallsPage,
+      page: () => QrRollcallsPage(
+        expectedId: Get.arguments is int ? Get.arguments as int : null,
+      ),
+    ),
     GetPage(
       name: mapLocationPickerPage,
       page: () => LocationPickerPage(
@@ -57,16 +62,12 @@ class AppRoute {
         ),
       ),
     ),
-    GetPage(
-      name: locationManagerPage,
-      page: () => const LocationManagerPage(),
-    ),
+    GetPage(name: locationManagerPage, page: () => const LocationManagerPage()),
     GetPage(name: loginPage, page: () => const LoginPage()),
     GetPage(name: accountManagerPage, page: () => const AccountManagerPage()),
     GetPage(
       name: orgSearchPage,
-      page: () =>
-          OrgSearchPage(credential: _requireArgs<WebLoginCredential>()),
+      page: () => OrgSearchPage(credential: _requireArgs<WebLoginCredential>()),
     ),
     GetPage(
       name: webviewLoginPage,

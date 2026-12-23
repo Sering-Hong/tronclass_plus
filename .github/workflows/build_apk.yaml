@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - feat/timetable-auto-signin
 
 permissions:
   contents: write
@@ -57,24 +58,45 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Analyze location feature files
+      - name: Analyze campus and location feature files
         run: |
           flutter analyze \
             lib/utils/coord_transform.dart \
             lib/data/get_storage.dart \
             lib/routes.dart \
+            lib/campus/ \
             lib/tronclass/location/ \
             lib/tronclass/radar_rollcalls/ \
             test/coord_transform_test.dart \
             test/location_manager_test.dart \
-            test/place_search_service_test.dart
+            test/place_search_service_test.dart \
+            test/auto_rollcall_test.dart \
+            test/auto_rollcall_sync_test.dart \
+            test/campus_location_transfer_test.dart \
+            test/reminder_delivery_test.dart \
+            test/campus_test.dart \
+            test/check_in_test.dart \
+            test/timetable_import_test.dart \
+            test/rollcall_response_test.dart \
+            test/org_search_logic_test.dart \
+            test/login_primary_test.dart
 
       - name: Run unit tests
         run: |
-          flutter test --no-test-assets \
+          flutter test \
             test/coord_transform_test.dart \
             test/location_manager_test.dart \
-            test/place_search_service_test.dart
+            test/place_search_service_test.dart \
+            test/auto_rollcall_test.dart \
+            test/auto_rollcall_sync_test.dart \
+            test/campus_location_transfer_test.dart \
+            test/reminder_delivery_test.dart \
+            test/campus_test.dart \
+            test/check_in_test.dart \
+            test/timetable_import_test.dart \
+            test/rollcall_response_test.dart \
+            test/org_search_logic_test.dart \
+            test/login_primary_test.dart
 
       - name: Cache Gradle dependencies
         uses: actions/cache@v4
@@ -136,16 +158,17 @@ jobs:
           if-no-files-found: error
 
       - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.PUBSPEC_VERSION }}
           name: TronClass Plus v${{ env.PUBSPEC_VERSION }}
           body: |
             ## 更新内容
-            - **主页签到定位卡片**：直接在主页切换「当前位置 / 地图选点 / 收藏位置」，展示置顶收藏快捷标签。
-            - **定位与收藏管理页**：支持三种签到定位模式切换，支持地图选点、当前真实 GPS、手动经纬度（支持粘贴自动拆分及 WGS-84 / GCJ-02 切换）添加收藏，支持置顶、编辑、搜索、删除，并自动兼容 `.tcbak` 加密备份。
-            - **地图悬浮地点搜索**：支持搜索学校/教学楼/地标（Nominatim + Photon + 原生地理编码多源兜底）、本地收藏优先匹配、坐标直达与搜索历史记录，搜完可一键收藏并自动预填地名。
-            - **雷达点名无缝联动**：支持按主页配置一键直签，页内可随时切换收藏、当前位置或临时地图选点；补全 WGS-84 ↔ GCJ-02 双向转换防止重复偏移，修复多处原版稳定性隐患。
+            - **课表导入与自动点名联动**：整合课表、作业、点名记录与通知提醒，确认教室位置后自动写入收藏并切换首页当前定位；支持「已收藏教室一键直达」（首次仍先地图确认，长按「自动点名」可随时重选）。
+            - **课表教室批量预解析与共享坐标 JSON**：支持一键按课表顺序解析并收藏学期全部教室，支持标准 `campus_locations_v1` JSON 导出（WGS-84）与导入（自动识别 WGS-84 / GCJ-02 / BD-09 并去重）。
+            - **自适应签到提醒与通知直达**：上课前后 15 分钟内按 25 秒高频检查，非上课窗口放宽至 105 秒省电；点击通知可直接打开对应签到任务，登出自动清理通知。
+            - **定位与收藏管理增强**：支持主页快捷切换、地图悬浮多源搜索、WGS-84 / GCJ-02 / BD-09 坐标转换及 `.tcbak` 加密备份兼容。
 
             > 提示：本包使用独立签名构建，如手机已安装原版 `tronclass_plus`，请先卸载原版再安装本 APK。
           files: build/app/outputs/signed-apk/*.apk

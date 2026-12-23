@@ -13,6 +13,11 @@ class LocationPickerPageArgs {
   final String? title;
   final String? confirmLabel;
 
+  /// 自动点名时预填的教室名、地址和搜索词。
+  final String? initialName;
+  final String? initialAddress;
+  final String? initialQuery;
+
   const LocationPickerPageArgs({
     this.rollcallId,
     this.mode = LocationPickerMode.signIn,
@@ -21,6 +26,9 @@ class LocationPickerPageArgs {
     this.initialCrs = CoordinateSystem.wgs84,
     this.title,
     this.confirmLabel,
+    this.initialName,
+    this.initialAddress,
+    this.initialQuery,
   });
 }
 

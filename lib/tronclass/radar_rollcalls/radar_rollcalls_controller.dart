@@ -67,10 +67,7 @@ class RadarRollcallsController extends GetxController {
           final label = loc.address.trim().isNotEmpty
               ? loc.address.trim()
               : '当前位置';
-          await _handleLocationResult(
-            loc.toSelectionResult(),
-            label: label,
-          );
+          await _handleLocationResult(loc.toSelectionResult(), label: label);
           return null;
         }
         return outcome;
@@ -79,6 +76,16 @@ class RadarRollcallsController extends GetxController {
         await openLocationPicker();
         return null;
     }
+  }
+
+  /// 直接使用预先确认好的位置发起签到，不读取当前定位配置。
+  Future<bool> signWithSelection(
+    LocationSelectionResult selection, {
+    String? label,
+  }) async {
+    if (isBusy) return false;
+    await _handleLocationResult(selection, label: label);
+    return currentState.value == RadarRollcallState.success;
   }
 
   /// 直接使用指定的已保存/收藏位置进行雷达签到。

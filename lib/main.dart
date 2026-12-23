@@ -37,11 +37,11 @@ class TronClassPlusApp extends StatelessWidget {
       ),
       child: GetMaterialApp(
         navigatorKey: AppRoute.navigatorKey,
-        title: 'TronClass Plus',
+        title: '肥龙的智慧校园',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1DB6C2)),
+          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF405DC9)),
         ),
         initialRoute: AppRoute.tronClassPage,
         builder: FToastBuilder(),

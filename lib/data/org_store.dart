@@ -3,12 +3,28 @@ import 'package:tronclass/data/model/tron_org.dart';
 
 /// 当前选中的学校。整个 App 的接口地址都从这里取。
 ///
-/// 默认是桂电——本 App 原本就是给桂电写的，桂电还有一条不用 WebView 的
-/// 账号密码直登快捷通道（见 `TronClassService.login`）。
+/// 默认是深圳大学——登录页主按钮走深大的统一身份认证；桂电仍然保留，
+/// 可以在「其他学校登录」里选择，原账号密码直登通道也还在。
 class AppOrg {
   AppOrg._();
 
+  /// 深圳大学。字段取自 `api-org.tronclass.com.cn/orgs?keywords=深圳大学`。
+  /// 区域显式使用 `cn`，机构检索和接口地址都按国内节点处理。
+  static const szu = TronOrg(
+    id: 1,
+    orgName: '深圳大学',
+    apiUrl: 'https://lms.szu.edu.cn',
+    ntfUrl: 'https://lms.szu.edu.cn/ntf',
+    identityConfig: IdentityConfig(
+      authServerUrl: 'https://identity.szu.edu.cn/auth',
+      realm: 'szu',
+      resource: 'TronClassApp',
+    ),
+    area: 'cn',
+  );
+
   /// 桂电。字段取自 `api-org.tronclass.com.cn/orgs?keywords=桂林电子`。
+  /// 作为「其他学校登录」里的本地上入口保留，不再占用主登录按钮。
   static const guet = TronOrg(
     id: 1,
     orgName: '桂林电子科技大学',
@@ -30,7 +46,7 @@ class AppOrg {
     final restored = raw == null
         ? null
         : TronOrg.fromJson(Map<String, dynamic>.from(raw));
-    return _cached = restored ?? guet;
+    return _cached = restored ?? szu;
   }
 
   /// 当前学校是不是桂电——桂电才显示账号密码直登。

@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:tronclass/auth/auth_controller.dart';
+import 'package:tronclass/auth/generic_login.dart';
 import 'package:tronclass/auth/saved_account_storage.dart';
+import 'package:tronclass/auth/web_login_credential.dart';
 import 'package:tronclass/common/toast.dart';
 import 'package:tronclass/data/changke_client.dart';
 import 'package:tronclass/data/get_storage.dart';
@@ -45,6 +47,29 @@ class LoginController extends GetxController {
     }
   }
 
+  /// 主登录入口：深圳大学统一身份认证（WebView 登录）。
+  Future<bool> submitPrimary() async {
+    if (!(formKey.currentState?.validate() ?? false)) {
+      return false;
+    }
+    if (isSubmitting.value) return false;
+    isSubmitting.value = true;
+    try {
+      return await GenericLogin.run(
+        AppOrg.szu,
+        credential: WebLoginCredential(
+          username: usernameController.text.trim(),
+          password: passwordController.text,
+        ),
+      );
+    } finally {
+      if (!isClosed) {
+        isSubmitting.value = false;
+      }
+    }
+  }
+
+  /// 保留上游的桂电账号密码直登能力，供需要的旧入口调用。
   Future<void> submit() async {
     if (!(formKey.currentState?.validate() ?? false)) {
       return;
@@ -255,7 +280,9 @@ class LoginController extends GetxController {
             setState(() {
               countdown = seconds;
             });
-            countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+            countdownTimer = Timer.periodic(const Duration(seconds: 1), (
+              timer,
+            ) {
               setState(() {
                 if (countdown != null && countdown! > 1) {
                   countdown = countdown! - 1;
@@ -354,10 +381,10 @@ class LoginController extends GetxController {
                                 : const Icon(Icons.send),
                           )
                         : Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                            child: Center(
-                              child: Text('${countdown!}s'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8.0,
                             ),
+                            child: Center(child: Text('${countdown!}s')),
                           ),
                     border: const OutlineInputBorder(
                       borderRadius: BorderRadius.all(Radius.circular(16)),
@@ -383,7 +410,9 @@ class LoginController extends GetxController {
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white,
+                          ),
                         ),
                       )
                     : const Text('验证并继续'),

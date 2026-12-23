@@ -300,6 +300,9 @@ class TronClassService {
     final url = AppOrg.url("/api/radar/rollcalls?api_version=1.1.0");
     final resp =
         await dio.get(url, options: Options(responseType: ResponseType.json));
+    if (resp.statusCode != 200 || resp.data is! Map || resp.data["rollcalls"] is! List) {
+      throw const FormatException("签到请求失败或响应格式不正确");
+    }
     return RollcallsResponse.fromJson(resp.data);
   }
 

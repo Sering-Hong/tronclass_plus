@@ -71,6 +71,7 @@ android {
     }
 
     buildTypes {
+        debug { applicationIdSuffix = ".campusdev" }
         release {
             if (localProperties["storeFile"] != null) {
                 signingConfig = signingConfigs.getByName("release")

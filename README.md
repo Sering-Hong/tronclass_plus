@@ -1,9 +1,9 @@
-# TronClass Plus
+# 肥龙的智慧校园
 
-TronClass Plus 是非官方的 Tronclass 客户端，主打签到、雷达点名、二维码签到等场景，同时提供多账号、Web
+肥龙的智慧校园是基于 TronClass Plus 的非官方 Tronclass 客户端，主打签到、雷达点名、二维码签到等场景，同时提供多账号、Web
 门户和地图定位等工具，支持 Android / iOS / macOS / Windows / Web。
 
-最初是给桂电写的，现在**所有用畅课的学校都能用**：内置学校检索，选中后按该校自己的方式登录；桂电那条不用打开网页的账号密码直登通道仍然保留。
+**所有用畅课的学校都能用**：内置学校检索，选中后按该校自己的方式登录。
 
 ## 核心功能
 
@@ -13,6 +13,9 @@ TronClass Plus 是非官方的 Tronclass 客户端，主打签到、雷达点名
     - 没有统一身份认证的学校（公有云上的都是）：直接提交账号密码，需要验证码的会弹出验证码，点图可换一张。
 - **多账号管理**：会话按「学校 + 账号」隔离，登录态还在就**直接切换、不用重新登录**；列表显示姓名（学号）、所属学校、登录方式和登录态是否还在。
 - **加密备份**：一键导出 / 导入全部数据（账号、会话、cookie）。密码经 PBKDF2-HMAC-SHA256（12 万次迭代）派生密钥，AES-256-CBC 加密并附 HMAC 校验，先验后解，密码错或文件被改都能直接判出来。导出时可选保存到任意位置或分享出去。
+- **课表导入**：从当前登录的畅课账号读取本学期课程与排课，按课程、日期和教室合并连续小节，导入前预览课次与上课模式；重复导入不重复添加，本地修改默认保留，时间冲突需明确确认覆盖。
+- **自动点名**：签到定位卡片新增“自动点名”，按当前进行中的雷达点名匹配课表课程和教室，自动解析教室位置并在地图选点页交给用户确认；确认后直接提交雷达点名。确认过的教室位置会按学校记忆，下次优先复用。
+- **签到提醒通知**：开启“签到提醒”时会申请系统通知权限；应用进程存活期间检测到新的签到任务后，把固定模板的任务卡（课程、点名方式、发起老师、时间）发送到手机系统通知栏，点击卡片或“查看签到”可跳到签到任务。应用进程被系统彻底终止后不保证继续检查。
 - **雷达点名助手**：动画反馈、状态提示，一键重试，异常信息清晰可见。
 - **地图定位**：MapLibre 矢量地图（瓦片来自 OpenFreeMap，数据是 OpenStreetMap）的地点选择器，支持逆地理编码、WGS84 ➜ GCJ-02 自动转换。
 - **Tronclass Web 入口**：内置 WebView 同步 Cookie、验证码弹窗、桌面/移动 UA 切换、缓存清理。
@@ -29,7 +32,7 @@ TronClass Plus 是非官方的 Tronclass 客户端，主打签到、雷达点名
 - **提示别用 `Get.snackbar`**：它会往路由栈里压一层，紧跟其后的 `Get.back()` 弹掉的是这层提示而不是页面——表现就是「明明登录成功了，页面却一动不动」。统一用 fluttertoast。
 
 ## 下载
-[https://github.com/wilinz/tronclass_puls/releases](https://github.com/wilinz/tronclass_puls/releases)
+**[下载最新版 Android 安装包（APK）](https://github.com/lufei456/the-wise-campus-of-fat-dragon/releases/latest/download/Feilong-Campus.apk)** · [查看历史版本](https://github.com/lufei456/the-wise-campus-of-fat-dragon/releases)
 
 ## 开发
 
@@ -65,7 +68,7 @@ TronClass Plus 是非官方的 Tronclass 客户端，主打签到、雷达点名
 
 ## English
 
-TronClass Plus is an unofficial Flutter client that streamlines everyday campus tasks. It focuses on
+Fat Dragon's Smart Campus (肥龙的智慧校园) is an unofficial Flutter client based on TronClass Plus that streamlines everyday campus tasks. It focuses on
 fast sign-ins, radar rollcalls, QR check-ins, and a polished multi-account experience across
 Android, iOS, macOS, Windows, and the web.
 
@@ -92,6 +95,7 @@ Guilin University of Electronic Technology is still there.
   password is stretched with PBKDF2-HMAC-SHA256 (120k iterations), the payload is AES-256-CBC
   encrypted and HMAC-authenticated, and the MAC is verified *before* decryption, so a wrong password
   or a tampered file is reported as such. Save anywhere or share it out.
+- **Sign-in Reminder Notifications** – Enabling reminders requests system notification permission. While the app process is alive, a new rollcall is delivered to the phone notification shade as a fixed task card (course, rollcall method, teacher, time) with a "查看签到" action. A killed app process is not guaranteed to keep polling.
 - **Radar Rollcall Assistant** – Visual radar animation with retry guidance and backend status
   tracking.
 - **Interactive Map Picker** – Choose rollcall coordinates on MapLibre vector tiles (served by OpenFreeMap, OpenStreetMap data), reverse-geocode

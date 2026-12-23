@@ -6,12 +6,21 @@ import 'package:tronclass/routes.dart';
 import 'package:tronclass/tronclass/location/location_dialogs.dart';
 import 'package:tronclass/tronclass/location/location_models.dart';
 
+import 'location_selection.dart';
 import 'radar_rollcalls_controller.dart';
 
 class RadarRollcallsPageArgs {
   final int rollcallId;
 
-  RadarRollcallsPageArgs({required this.rollcallId});
+  /// 自动点名：用户在地图页确认后的位置，进入页面后直接提交。
+  final LocationSelectionResult? initialSelection;
+  final String? locationLabel;
+
+  RadarRollcallsPageArgs({
+    required this.rollcallId,
+    this.initialSelection,
+    this.locationLabel,
+  });
 }
 
 class RadarRollcallsPage extends StatefulWidget {
@@ -43,6 +52,15 @@ class _RadarRollcallsPageState extends State<RadarRollcallsPage> {
       RadarRollcallsController(rollcallId: widget.args.rollcallId),
       tag: _controllerTag,
     );
+    if (widget.args.initialSelection != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await controller.signWithSelection(
+          widget.args.initialSelection!,
+          label: widget.args.locationLabel,
+        );
+      });
+    }
   }
 
   @override
@@ -87,7 +105,9 @@ class _RadarRollcallsPageState extends State<RadarRollcallsPage> {
   }
 
   Future<void> _handleUseCurrentGps() async {
-    if (controller.isBusy || controller.locationManager.isLocating.value) return;
+    if (controller.isBusy || controller.locationManager.isLocating.value) {
+      return;
+    }
     final outcome = await controller.locationManager.useCurrentGps(
       fetchNow: true,
     );
@@ -289,9 +309,7 @@ class _RadarRollcallsPageState extends State<RadarRollcallsPage> {
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.18),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.28),
-                ),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -554,9 +572,7 @@ class _RadarRollcallsPageState extends State<RadarRollcallsPage> {
     required VoidCallback? onPressed,
   }) {
     final fgColor = selected ? _tealDark : const Color(0xFF3E5054);
-    final bgColor = selected
-        ? _tealTop.withValues(alpha: 0.14)
-        : Colors.white;
+    final bgColor = selected ? _tealTop.withValues(alpha: 0.14) : Colors.white;
     final borderColor = selected
         ? _tealTop.withValues(alpha: 0.55)
         : const Color(0xFFD2E2E3);
@@ -571,13 +587,8 @@ class _RadarRollcallsPageState extends State<RadarRollcallsPage> {
         minimumSize: Size.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.compact,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        textStyle: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
       ),
       icon: loading
           ? SizedBox(
@@ -595,7 +606,8 @@ class _RadarRollcallsPageState extends State<RadarRollcallsPage> {
 
   Widget _buildBottomButton() {
     final isLocating =
-        controller.isLocating.value || controller.locationManager.isLocating.value;
+        controller.isLocating.value ||
+        controller.locationManager.isLocating.value;
     final isBusy = controller.isBusy;
 
     switch (controller.currentState.value) {
@@ -655,10 +667,7 @@ class _RadarRollcallsPageState extends State<RadarRollcallsPage> {
           ),
           child: Text(
             label,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w500,
-            ),
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500),
           ),
         ),
       ),

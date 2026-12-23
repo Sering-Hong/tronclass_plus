@@ -182,5 +182,35 @@ void main() {
       );
       expect(d1, closeTo(d2, 1e-6));
     });
+
+    test('guards NaN, Infinity, out-of-range, and optional Null Island', () {
+      expect(CoordTransform.isValidCoordinate(22.53, 113.93), isTrue);
+      expect(CoordTransform.isValidCoordinate(0.0, 0.0), isTrue);
+      expect(
+        CoordTransform.isValidCoordinate(0.0, 0.0, rejectNullIsland: true),
+        isFalse,
+      );
+      expect(CoordTransform.isValidCoordinate(double.nan, 113.93), isFalse);
+      expect(CoordTransform.isValidCoordinate(22.53, double.infinity), isFalse);
+      expect(CoordTransform.isValidCoordinate(90.1, 113.93), isFalse);
+      expect(CoordTransform.isValidCoordinate(22.53, -180.1), isFalse);
+
+      final nanResult = CoordTransform.wgs84ToGcj02(double.nan, 113.93);
+      expect(nanResult[0].isNaN, isTrue);
+      expect(nanResult[1], equals(113.93));
+
+      expect(
+        CoordTransform.gcj02ToWgs84(double.infinity, 113.93),
+        equals([double.infinity, 113.93]),
+      );
+      expect(
+        CoordTransform.distanceMeters(double.nan, 113.93, 22.53, 113.93),
+        equals(double.infinity),
+      );
+      expect(
+        CoordTransform.distanceMeters(95.0, 113.93, 22.53, 113.93),
+        equals(double.infinity),
+      );
+    });
   });
 }

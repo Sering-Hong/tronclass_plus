@@ -70,7 +70,7 @@ class TronClassPage extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12.0),
                     child: Text(
-                      "完整版请点此打开网页版",
+                      "打开荔园畅课平台",
                       style: TextStyle(
                         fontSize: 16,
                         color: Theme.of(context).colorScheme.onPrimary,
@@ -225,9 +225,11 @@ class TronClassPage extends StatelessWidget {
                                       Text(
                                         loggedIn
                                             ? [
-                                                auth.orgName.value,
-                                                auth.loginMethodLabel.value,
-                                              ].where((e) => e.isNotEmpty).join(' · ')
+                                                    auth.orgName.value,
+                                                    auth.loginMethodLabel.value,
+                                                  ]
+                                                  .where((e) => e.isNotEmpty)
+                                                  .join(' · ')
                                             : '登录后才能签到',
                                         style: Theme.of(context)
                                             .textTheme

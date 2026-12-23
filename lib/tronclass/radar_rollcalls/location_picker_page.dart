@@ -148,12 +148,29 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
         widget.args.initialCrs,
       );
       final target = LatLng(wgs[0], wgs[1]);
+      final initialName = widget.args.initialName?.trim() ?? '';
+      final initialAddress = widget.args.initialAddress?.trim() ?? '';
       _selectedPosition = target;
       _pendingCameraTarget = target;
       _isLoading = false;
-      _statusText = '已定位到初始位置，可拖动地图微调';
-      _reverseGeocode(target, fromInitState: true);
+      _selectedName = initialName;
+      _resolvedAddress = initialAddress;
+      _addressText = initialAddress;
+      if (initialName.isNotEmpty) {
+        _searchController.text = initialName;
+      }
+      _statusText = initialName.isNotEmpty
+          ? '已按课表定位到 $initialName，可拖动地图微调'
+          : '已定位到初始位置，可拖动地图微调';
+      if (initialAddress.isEmpty) {
+        _reverseGeocode(target, fromInitState: true);
+      }
       return;
+    }
+
+    final initialQuery = widget.args.initialQuery?.trim() ?? '';
+    if (initialQuery.isNotEmpty) {
+      _searchController.text = initialQuery;
     }
 
     // 没有显式初始坐标时，先用当前生效定位或最近一次缓存定位作为初始视角，再尝试 GPS 定位
@@ -910,11 +927,8 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
               itemCount: _searchResults.length,
               separatorBuilder: (_, _) =>
                   const Divider(height: 1, indent: 48, endIndent: 12),
-              itemBuilder: (context, index) => _buildSearchResultTile(
-                theme,
-                scheme,
-                _searchResults[index],
-              ),
+              itemBuilder: (context, index) =>
+                  _buildSearchResultTile(theme, scheme, _searchResults[index]),
             ),
           )
         else if (_isSearching || !_hasSearched)

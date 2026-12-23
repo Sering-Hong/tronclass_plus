@@ -7,6 +7,7 @@ import 'package:tronclass/tronclass/location/location_dialogs.dart';
 import 'package:tronclass/tronclass/location/location_manager_controller.dart';
 import 'package:tronclass/tronclass/location/location_models.dart';
 import 'package:tronclass/tronclass/radar_rollcalls/location_selection.dart';
+import 'package:tronclass/tronclass/location/auto_rollcall_button.dart';
 
 /// 首页「签到定位」快捷卡片，样式与首页扫码/签到卡片和账号卡片保持一致。
 class HomeLocationCard extends StatelessWidget {
@@ -256,7 +257,8 @@ class HomeLocationCard extends StatelessWidget {
                         context: context,
                         controller: controller,
                         item: quickFavorites[i],
-                        isSelected: mode == LocationMode.preset &&
+                        isSelected:
+                            mode == LocationMode.preset &&
                             selectedFav?.id == quickFavorites[i].id,
                       ),
                     ],
@@ -277,7 +279,7 @@ class HomeLocationCard extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            // Row 4: 3 个主操作按钮（当前位置 / 地图选点 / 收藏位置）
+            // Row 4: 4 个主操作按钮（当前位置 / 地图选点 / 自动点名 / 收藏位置）
             Row(
               children: [
                 Expanded(
@@ -306,6 +308,8 @@ class HomeLocationCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
+                Expanded(child: AutoRollcallButton(controller: controller)),
+                const SizedBox(width: 8),
                 Expanded(
                   child: _buildCompactActionButton(
                     isTonal: false,
@@ -319,6 +323,47 @@ class HomeLocationCard extends StatelessWidget {
                     icon: const Icon(Icons.bookmarks_outlined, size: 16),
                     label: '收藏位置',
                   ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 8),
+
+            // Row 5: 已收藏教室一键直达快捷开关
+            Row(
+              children: [
+                Icon(
+                  Icons.bolt_outlined,
+                  size: 15,
+                  color: controller.quickAutoRollcall
+                      ? scheme.primary
+                      : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    controller.quickAutoRollcall
+                        ? '已收藏教室一键直达已开启（长按自动点名可重选）'
+                        : '已收藏教室一键直达已关闭（每次点名先地图确认）',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                FilterChip(
+                  selected: controller.quickAutoRollcall,
+                  label: const Text('一键直达'),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  onSelected: (enabled) {
+                    controller.setQuickAutoRollcall(enabled);
+                    toastSuccess0(
+                      enabled ? '已开启已收藏教室一键直达' : '已关闭一键直达，点名时将先地图确认',
+                    );
+                  },
                 ),
               ],
             ),
@@ -343,18 +388,12 @@ class HomeLocationCard extends StatelessWidget {
           ? Icon(
               Icons.push_pin,
               size: 14,
-              color: isSelected
-                  ? scheme.onSecondaryContainer
-                  : scheme.primary,
+              color: isSelected ? scheme.onSecondaryContainer : scheme.primary,
             )
           : null,
       label: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 140),
-        child: Text(
-          item.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        child: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
       onSelected: (_) {
         controller.selectFavorite(item.id);
@@ -373,11 +412,7 @@ class HomeLocationCard extends StatelessWidget {
       fit: BoxFit.scaleDown,
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        children: [
-          icon,
-          const SizedBox(width: 4),
-          Text(label, maxLines: 1),
-        ],
+        children: [icon, const SizedBox(width: 4), Text(label, maxLines: 1)],
       ),
     );
 
@@ -396,11 +431,7 @@ class HomeLocationCard extends StatelessWidget {
         child: content,
       );
     }
-    return OutlinedButton(
-      onPressed: onPressed,
-      style: style,
-      child: content,
-    );
+    return OutlinedButton(onPressed: onPressed, style: style, child: content);
   }
 
   Future<void> _useCurrentGps(
@@ -452,8 +483,9 @@ class HomeLocationCard extends StatelessWidget {
     LocationManagerController controller,
     SavedLocation active,
   ) async {
-    final defaultName =
-        (active.name == '自定义位置' || active.name == '当前位置') ? null : active.name;
+    final defaultName = (active.name == '自定义位置' || active.name == '当前位置')
+        ? null
+        : active.name;
     final edit = await showSaveFavoriteDialog(
       context,
       initialLat: active.latitude,

@@ -4,11 +4,34 @@ import 'package:tronclass/tronclass/radar_rollcalls/location_selection.dart';
 
 class CoordTransform {
   static const double _pi = pi;
+  static const double _xPi = pi * 3000.0 / 180.0;
   static const double _a = 6378245.0;
   static const double _ee = 0.00669342162296594323;
   static const double _earthRadiusMeters = 6371000.0;
 
+  /// 判断经纬度是否为有限数值且落在合法范围（纬度 [-90, 90]，经度 [-180, 180]）。
+  /// 当 [rejectNullIsland] 为 true 时，额外拒绝 `(0.0, 0.0)` 占位坐标。
+  static bool isValidCoordinate(
+    double lat,
+    double lon, {
+    bool rejectNullIsland = false,
+  }) {
+    if (!lat.isFinite || !lon.isFinite) {
+      return false;
+    }
+    if (lat < -90.0 || lat > 90.0 || lon < -180.0 || lon > 180.0) {
+      return false;
+    }
+    if (rejectNullIsland && lat == 0.0 && lon == 0.0) {
+      return false;
+    }
+    return true;
+  }
+
   static bool _outOfChina(double lat, double lon) {
+    if (!isValidCoordinate(lat, lon)) {
+      return true;
+    }
     if (lon < 72.004 || lon > 137.8347) {
       return true;
     }
@@ -97,6 +120,44 @@ class CoordTransform {
     return gcj02ToWgs84(lat, lon);
   }
 
+  /// 将 GCJ-02（火星坐标）转换为 BD-09（百度坐标）。
+  static List<double> gcj02ToBd09(double lat, double lon) {
+    if (_outOfChina(lat, lon)) {
+      return [lat, lon];
+    }
+    final z = sqrt(lon * lon + lat * lat) + 0.00002 * sin(lat * _xPi);
+    final theta = atan2(lat, lon) + 0.000003 * cos(lon * _xPi);
+    final bdLon = z * cos(theta) + 0.0065;
+    final bdLat = z * sin(theta) + 0.006;
+    return [bdLat, bdLon];
+  }
+
+  /// 将 BD-09（百度坐标）转换为 GCJ-02（火星坐标）。
+  static List<double> bd09ToGcj02(double lat, double lon) {
+    if (_outOfChina(lat, lon)) {
+      return [lat, lon];
+    }
+    final x = lon - 0.0065;
+    final y = lat - 0.006;
+    final z = sqrt(x * x + y * y) - 0.00002 * sin(y * _xPi);
+    final theta = atan2(y, x) - 0.000003 * cos(x * _xPi);
+    final gcjLon = z * cos(theta);
+    final gcjLat = z * sin(theta);
+    return [gcjLat, gcjLon];
+  }
+
+  /// 将 BD-09（百度坐标）转换为 WGS-84。
+  static List<double> bd09ToWgs84(double lat, double lon) {
+    final gcj = bd09ToGcj02(lat, lon);
+    return gcj02ToWgs84(gcj[0], gcj[1]);
+  }
+
+  /// 将 WGS-84 坐标转换为 BD-09（百度坐标）。
+  static List<double> wgs84ToBd09(double lat, double lon) {
+    final gcj = wgs84ToGcj02(lat, lon);
+    return gcj02ToBd09(gcj[0], gcj[1]);
+  }
+
   /// 使用 Haversine 公式计算两点间的球面距离（单位：米）。
   static double distanceMeters(
     double lat1,
@@ -104,6 +165,9 @@ class CoordTransform {
     double lat2,
     double lon2,
   ) {
+    if (!isValidCoordinate(lat1, lon1) || !isValidCoordinate(lat2, lon2)) {
+      return double.infinity;
+    }
     final dLat = _degToRad(lat2 - lat1);
     final dLon = _degToRad(lon2 - lon1);
     final radLat1 = _degToRad(lat1);

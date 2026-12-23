@@ -41,6 +41,15 @@ class LocationManagerController extends GetxController {
 
   LocationMode get mode => config.value.mode;
 
+  bool get quickAutoRollcall => config.value.quickAutoRollcall;
+
+  Future<void> setQuickAutoRollcall(bool enabled) async {
+    if (config.value.quickAutoRollcall == enabled) return;
+    final next = config.value.copyWith(quickAutoRollcall: enabled);
+    config.value = next;
+    await _storage.saveConfig(next);
+  }
+
   SavedLocation? get selectedFavorite {
     final id = config.value.selectedFavoriteId;
     if (id == null || id.isEmpty) return null;
@@ -325,6 +334,124 @@ class LocationManagerController extends GetxController {
     return item;
   }
 
+  /// 新增或按归一化名称/近距同名去重更新常用收藏位置。
+  ///
+  /// - 优先按归一化名称匹配已有收藏；
+  /// - 其次在 [dedupDistanceMeters]（默认 35m）内匹配去括号后同名收藏；
+  /// - 若已存在，保留其 `id`、`isPinned`、`createdAt` 与原有排序位置（`updatedAt`）；
+  /// - 可选在保存后直接切换为当前生效定位（[selectAfterSave]）。
+  Future<SavedLocation> upsertFavoriteLocation({
+    required String name,
+    String address = '',
+    required double latitude,
+    required double longitude,
+    double accuracy = 30.0,
+    CoordinateSystem crs = CoordinateSystem.wgs84,
+    bool selectAfterSave = false,
+    double dedupDistanceMeters = 35.0,
+  }) async {
+    _validateCoordinates(latitude, longitude);
+    final trimmedName = name.trim();
+    final finalName = trimmedName.isEmpty ? '未命名位置' : trimmedName;
+    final trimmedAddress = address.trim();
+    final safeAccuracy = (accuracy.isFinite && accuracy > 0)
+        ? accuracy.clamp(0.0, 100000.0).toDouble()
+        : 30.0;
+
+    final existing = findMatchingFavorite(
+      finalName,
+      latitude: latitude,
+      longitude: longitude,
+      crs: crs,
+      thresholdMeters: dedupDistanceMeters,
+    );
+
+    if (existing != null) {
+      final index = favorites.indexWhere((item) => item.id == existing.id);
+      if (index != -1) {
+        final merged = existing.copyWith(
+          name: finalName,
+          address: trimmedAddress.isNotEmpty
+              ? trimmedAddress
+              : existing.address,
+          latitude: latitude,
+          longitude: longitude,
+          accuracy: safeAccuracy,
+          crs: crs,
+          // 保留原有 isPinned / createdAt / updatedAt，维持用户原有的置顶与列表顺序
+          isPinned: existing.isPinned,
+          createdAt: existing.createdAt,
+          updatedAt: existing.updatedAt,
+        );
+        final nextList = List<SavedLocation>.from(favorites);
+        nextList[index] = merged;
+        final sorted = LocationStorage.sortFavorites(nextList);
+        favorites.assignAll(sorted);
+        await _storage.saveFavorites(sorted);
+        if (selectAfterSave) {
+          await selectFavorite(merged.id);
+        }
+        return merged;
+      }
+    }
+
+    return addFavorite(
+      name: finalName,
+      address: trimmedAddress,
+      latitude: latitude,
+      longitude: longitude,
+      accuracy: safeAccuracy,
+      crs: crs,
+      selectAfterSave: selectAfterSave,
+    );
+  }
+
+  /// 按归一化名称或「指定距离内 + 去括号同名」查找已有收藏位置。
+  SavedLocation? findMatchingFavorite(
+    String name, {
+    double? latitude,
+    double? longitude,
+    CoordinateSystem crs = CoordinateSystem.wgs84,
+    double thresholdMeters = 35.0,
+  }) {
+    final targetNorm = normalizeLocationName(name);
+    if (targetNorm.isEmpty) return null;
+
+    for (final item in favorites) {
+      if (normalizeLocationName(item.name) == targetNorm) {
+        return item;
+      }
+    }
+
+    if (latitude != null &&
+        longitude != null &&
+        CoordTransform.isValidCoordinate(latitude, longitude) &&
+        thresholdMeters >= 0) {
+      final targetBase = normalizeLocationBaseName(name);
+      if (targetBase.isEmpty) return null;
+      final targetWgs = CoordTransform.toWgs84(latitude, longitude, crs);
+      SavedLocation? closest;
+      var bestDistance = double.infinity;
+      for (final item in favorites) {
+        if (normalizeLocationBaseName(item.name) != targetBase) continue;
+        final itemWgs = item.wgs84Coords;
+        final distance = CoordTransform.distanceMeters(
+          targetWgs[0],
+          targetWgs[1],
+          itemWgs[0],
+          itemWgs[1],
+        );
+        if (distance <= thresholdMeters && distance < bestDistance) {
+          bestDistance = distance;
+          closest = item;
+        }
+      }
+      if (closest != null) return closest;
+    }
+
+    return null;
+  }
+
   /// 更新已有收藏位置
   Future<void> updateFavorite(SavedLocation updated) async {
     _validateCoordinates(updated.latitude, updated.longitude);
@@ -391,7 +518,7 @@ class LocationManagerController extends GetxController {
     CoordinateSystem crs = CoordinateSystem.wgs84,
     double thresholdMeters = 20.0,
   }) {
-    if (!lat.isFinite || !lon.isFinite || thresholdMeters < 0) {
+    if (!CoordTransform.isValidCoordinate(lat, lon) || thresholdMeters < 0) {
       return null;
     }
     final targetWgs = CoordTransform.toWgs84(lat, lon, crs);

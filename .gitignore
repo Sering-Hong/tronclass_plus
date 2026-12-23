@@ -46,3 +46,8 @@ app.*.map.json
 
 # Gradle 在 android/ 下生成的报告目录
 android/build/
+
+/ios/
+*.apk
+*.aab
+android/.kotlin/

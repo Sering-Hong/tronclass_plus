@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import 'package:tronclass/common/toast.dart';
 import 'package:tronclass/routes.dart';
+import 'package:tronclass/tronclass/location/campus_location_dialogs.dart';
 import 'package:tronclass/tronclass/location/location_dialogs.dart';
 import 'package:tronclass/tronclass/location/location_manager_controller.dart';
 import 'package:tronclass/tronclass/location/location_models.dart';
@@ -43,6 +44,58 @@ class _LocationManagerPageState extends State<LocationManagerPage> {
             tooltip: '手动输入坐标',
             icon: const Icon(Icons.edit_location_alt_outlined),
             onPressed: _handleManualCoordConfig,
+          ),
+          PopupMenuButton<String>(
+            tooltip: '更多工具',
+            onSelected: _handleMenuAction,
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'batch_resolve',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.auto_awesome_outlined),
+                  title: Text('一键解析课表教室并收藏'),
+                ),
+              ),
+              PopupMenuDivider(),
+              PopupMenuItem(
+                value: 'export_clipboard',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.copy_all_outlined),
+                  title: Text('导出收藏 JSON（复制）'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'export_file',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.upload_file_outlined),
+                  title: Text('导出收藏 JSON 文件'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'import_clipboard',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.content_paste_go_outlined),
+                  title: Text('导入收藏 JSON（粘贴）'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'import_file',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.file_open_outlined),
+                  title: Text('从文件导入收藏 JSON'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -129,6 +182,82 @@ class _LocationManagerPageState extends State<LocationManagerPage> {
                       const SizedBox(height: 12),
                       _buildActivePresetStrip(context, active),
                     ],
+                    const Divider(height: 22),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      secondary: Icon(
+                        Icons.bolt_outlined,
+                        color: scheme.primary,
+                      ),
+                      title: const Text('已收藏教室一键直达'),
+                      subtitle: const Text(
+                        '自动点名匹配到已收藏或已确认教室时跳过地图确认，直接切换定位并开始点名（长按「自动点名」可随时重选位置）',
+                      ),
+                      value: _controller.quickAutoRollcall,
+                      onChanged: (enabled) {
+                        _controller.setQuickAutoRollcall(enabled);
+                        toastSuccess0(
+                          enabled ? '已开启已收藏教室一键直达' : '已关闭一键直达，点名时将先地图确认',
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // 课表教室批量解析与共享坐标快捷条
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.school_outlined,
+                          size: 20,
+                          color: scheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '课表教室与共享坐标',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton.tonalIcon(
+                          onPressed: _handleBatchResolveRooms,
+                          icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                          label: const Text('一键解析课表教室并收藏'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () =>
+                              exportCampusLocationsToClipboard(_controller),
+                          icon: const Icon(Icons.copy_all_outlined, size: 18),
+                          label: const Text('导出 JSON'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _handleImportJsonFromDialog,
+                          icon: const Icon(
+                            Icons.content_paste_go_outlined,
+                            size: 18,
+                          ),
+                          label: const Text('导入 JSON'),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -858,6 +987,39 @@ class _LocationManagerPageState extends State<LocationManagerPage> {
 
     await _controller.deleteFavorite(item.id);
     toastSuccess0('已删除「${item.name}」');
+  }
+
+  Future<void> _handleMenuAction(String value) async {
+    switch (value) {
+      case 'batch_resolve':
+        await _handleBatchResolveRooms();
+      case 'export_clipboard':
+        await exportCampusLocationsToClipboard(_controller);
+      case 'export_file':
+        await exportCampusLocationsToFile(_controller);
+      case 'import_clipboard':
+        await _handleImportJsonFromDialog();
+      case 'import_file':
+        await importCampusLocationsFromFile(_controller);
+    }
+  }
+
+  Future<void> _handleBatchResolveRooms() async {
+    final result = await showBatchResolveTimetableRoomsDialog(
+      context,
+      controller: _controller,
+    );
+    if (!mounted || result == null) return;
+    toastSuccess0(result.summary);
+  }
+
+  Future<void> _handleImportJsonFromDialog() async {
+    final result = await showImportCampusLocationsJsonDialog(
+      context,
+      controller: _controller,
+    );
+    if (!mounted || result == null) return;
+    toastSuccess0(result.summary);
   }
 }
 

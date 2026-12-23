@@ -103,6 +103,17 @@ class DeviceLocationService {
         }
       }
 
+      if (!CoordTransform.isValidCoordinate(
+        position.latitude,
+        position.longitude,
+        rejectNullIsland: true,
+      )) {
+        return const DeviceLocationOutcome.failure(
+          errorType: DeviceLocationErrorType.unknown,
+          message: '获取到的定位坐标无效，请稍后重试或手动选点',
+        );
+      }
+
       var address = '';
       if (includeAddress) {
         try {
